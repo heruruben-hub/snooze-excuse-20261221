@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Write a one-line snooze excuse to the entry output file."""
 
+import unicodedata
 from pathlib import Path
 
 LINE = (
@@ -17,6 +18,21 @@ def validate(line: str) -> None:
         raise ValueError("line must be a single line")
     if not line.isprintable():
         raise ValueError("line must contain only printable characters")
+    if line != line.strip():
+        raise ValueError("line must not have leading or trailing whitespace")
+    if "  " in line:
+        raise ValueError("line must not contain double spaces")
+    if any(char.isspace() and char != " " for char in line):
+        raise ValueError("line must use plain spaces only, no tabs or other whitespace")
+    for char in line:
+        category = unicodedata.category(char)
+        # Reject control (Cc), format (Cf, e.g. zero-width / bidi marks),
+        # surrogate (Cs), private-use (Co), and unassigned (Cn) characters,
+        # plus line/paragraph separators (Zl/Zp) that could fake extra lines.
+        if category in {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}:
+            raise ValueError(
+                f"line must not contain control or format character U+{ord(char):04X}"
+            )
 
 
 def main() -> None:
